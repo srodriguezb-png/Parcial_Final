@@ -1,0 +1,159 @@
+
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Gestión de Incapacidades</title>
+
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+
+<body>
+
+    <!-- PANTALLA DE INICIO DE SESIÓN -->
+    <section id="pantalla-login" class="pantalla-login">
+
+        <div class="login-contenedor">
+
+            <h1>Gestión de Incapacidades</h1>
+            <p>Inicia sesión para ingresar al sistema</p>
+
+            <form id="form-login">
+
+                <label for="usuario">Usuario</label>
+                <input
+                    type="text"
+                    id="usuario"
+                    name="usuario"
+                    placeholder="Ingrese su usuario"
+                    required
+                >
+
+                <label for="contrasena">Contraseña</label>
+                <input
+                    type="password"
+                    id="contrasena"
+                    name="contrasena"
+                    placeholder="Ingrese su contraseña"
+                    required
+                >
+
+                <button type="submit">Iniciar sesión</button>
+
+                <p id="mensaje-login"></p>
+
+            </form>
+
+        </div>
+
+    </section>
+
+
+    <!-- APLICACIÓN PRINCIPAL -->
+    <div id="aplicacion" class="aplicacion oculto">
+
+        <!-- MENÚ LATERAL -->
+        <aside class="menu-lateral">
+
+            <h2>Gestión</h2>
+
+            <nav>
+                <button data-seccion="inicio">Inicio</button>
+                <button data-seccion="empleados">Empleados</button>
+                <button data-seccion="incapacidades">Incapacidades</button>
+                <button data-seccion="seguimiento">Seguimiento</button>
+            </nav>
+
+            <button id="btn-logout">Cerrar sesión</button>
+
+        </aside>
+
+
+        <!-- CONTENIDO PRINCIPAL -->
+        <main class="contenido">
+
+            <header class="encabezado">
+                <h1>Sistema de Gestión de Incapacidades</h1>
+                <p id="datos-usuario"></p>
+            </header>
+
+
+            <!-- SECCIÓN INICIO -->
+            <section id="seccion-inicio" class="seccion">
+
+                <h2>Panel principal</h2>
+
+                <p>
+                    Bienvenido al sistema de gestión de incapacidades.
+                </p>
+
+                <div class="panel-tarjetas">
+
+                    <article class="tarjeta">
+                        <h3>Empleados</h3>
+                        <p>Administración de empleados.</p>
+                    </article>
+
+                    <article class="tarjeta">
+                        <h3>Incapacidades</h3>
+                        <p>Registro y administración de incapacidades.</p>
+                    </article>
+
+                    <article class="tarjeta">
+                        <h3>Seguimiento</h3>
+                        <p>Control del estado de las incapacidades.</p>
+                    </article>
+
+                </div>
+
+            </section>
+
+
+            <!-- SECCIÓN EMPLEADOS -->
+            <section id="seccion-empleados" class="seccion oculto">
+
+                <h2>Gestión de empleados</h2>
+
+                <div id="contenido-empleados"></div>
+
+            </section>
+
+
+            <!-- SECCIÓN INCAPACIDADES -->
+            <section id="seccion-incapacidades" class="seccion oculto">
+
+                <h2>Gestión de incapacidades</h2>
+
+                <div id="contenido-incapacidades"></div>
+
+            </section>
+
+
+            <!-- SECCIÓN SEGUIMIENTO -->
+            <section id="seccion-seguimiento" class="seccion oculto">
+
+                <h2>Seguimiento de incapacidades</h2>
+
+                <div id="contenido-seguimiento"></div>
+
+            </section>
+
+        </main>
+
+    </div>
+
+
+    <!-- CARGA DE ARCHIVOS JAVASCRIPT -->
+
+    <!-- Primero se cargan los módulos -->
+    <script src="js/empleados.js"></script>
+    <script src="js/incapacidades.js?v=4"></script>
+    <script src="js/seguimiento.js?v=1"></script>
+
+    <!-- Al final se carga la autenticación y navegación -->
+    <script src="js/auth.js"></script>
+
+</body>
+</html>
