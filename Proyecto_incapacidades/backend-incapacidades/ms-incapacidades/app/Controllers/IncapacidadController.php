@@ -9,7 +9,24 @@ use Psr\Http\Message\ServerRequestInterface as Request;
 
 class IncapacidadController
 {
-    // Generar respuestas en formato JSON
+    // TIPOS DE INCAPACIDAD PERMITIDOS
+    private array $tiposPermitidos = [
+        'enfermedad_general',
+        'accidente_laboral',
+        'licencia_medica',
+        'incapacidad_temporal'
+    ];
+
+    // ESTADOS PERMITIDOS
+    private array $estadosPermitidos = [
+        'registrada',
+        'en_revision',
+        'aprobada',
+        'rechazada',
+        'finalizada'
+    ];
+
+    // GENERAR RESPUESTAS EN FORMATO JSON
     private function respuesta(
         Response $response,
         array $datos,
@@ -24,96 +41,58 @@ class IncapacidadController
             ->withStatus($codigo);
     }
 
-    // Consultar si un empleado existe en ms-empleados
-    private function empleadoExiste(int $empleadoId): ?bool
+    // VALIDAR FORMATO DE FECHA
+    private function validarFecha($fecha): bool
     {
-        $url = 'http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-empleados/public/empleados';
-
-        $curl = curl_init($url);
-
-        if ($curl === false) {
-            return null;
+        if (!is_string($fecha)) {
+            return false;
         }
 
-        curl_setopt_array($curl, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPGET => true,
-            CURLOPT_CONNECTTIMEOUT => 5,
-            CURLOPT_TIMEOUT => 10
-        ]);
+        $fechaObjeto = DateTime::createFromFormat('!Y-m-d', $fecha);
 
-        $respuesta = curl_exec($curl);
-        $codigoHTTP = curl_getinfo($curl, CURLINFO_HTTP_CODE);
-
-        curl_close($curl);
-
-        // Comprobar la respuesta del otro microservicio
-        if ($respuesta === false || $codigoHTTP !== 200) {
-            return null;
-        }
-
-        $datos = json_decode($respuesta, true);
-
-        if (!isset($datos['datos']) || !is_array($datos['datos'])) {
-            return null;
-        }
-
-        // Buscar el empleado por su ID
-        foreach ($datos['datos'] as $empleado) {
-            if (
-                isset($empleado['id'])
-                && (int) $empleado['id'] === $empleadoId
-            ) {
-                return true;
-            }
-        }
-
-        return false;
+        return $fechaObjeto !== false
+            && $fechaObjeto->format('Y-m-d') === $fecha;
     }
 
-    // GET: listar todas las incapacidades
-    public function index(Request $request, Response $response): Response
+    // VALIDAR FECHAS Y DÍAS DE INCAPACIDAD
+    private function validarPeriodo(array $datos): ?string
     {
-        $incapacidades = Incapacidad::all();
+        $fechaInicio = $datos['fecha_inicio'] ?? null;
+        $fechaFin = $datos['fecha_fin'] ?? null;
+        $dias = $datos['dias_incapacidad'] ?? null;
 
-        return $this->respuesta($response, [
-            'mensaje' => 'Lista de incapacidades',
-            'datos' => $incapacidades
-        ]);
-    }
-
-    // GET: consultar una incapacidad por ID
-    public function show(
-        Request $request,
-        Response $response,
-        array $args
-    ): Response {
-        $incapacidad = Incapacidad::find($args['id']);
-
-        if (!$incapacidad) {
-            return $this->respuesta($response, [
-                'error' => 'Incapacidad no encontrada'
-            ], 404);
+        if (
+            !$this->validarFecha($fechaInicio) ||
+            !$this->validarFecha($fechaFin)
+        ) {
+            return 'Las fechas deben tener el formato YYYY-MM-DD';
         }
 
-        return $this->respuesta($response, [
-            'datos' => $incapacidad
-        ]);
-    }
+        $inicio = new DateTime($fechaInicio);
+        $fin = new DateTime($fechaFin);
 
-    // POST: registrar una incapacidad
-    public function store(Request $request, Response $response): Response
-    {
-        $datos = json_decode((string) $request->getBody(), true);
-
-        // Validar JSON
-        if (!is_array($datos)) {
-            return $this->respuesta($response, [
-                'error' => 'El cuerpo debe contener JSON válido'
-            ], 400);
+        if ($fin < $inicio) {
+            return 'La fecha final no puede ser anterior a la fecha inicial';
         }
 
-        // Campos obligatorios
+        $diasValidos = filter_var($dias, FILTER_VALIDATE_INT);
+
+        if ($diasValidos === false || $diasValidos <= 0) {
+            return 'Los días de incapacidad deben ser un entero positivo';
+        }
+
+        $diasCalculados = $inicio->diff($fin)->days + 1;
+
+        if ($diasValidos !== $diasCalculados) {
+            return "Los días de incapacidad deben ser $diasCalculados según las fechas";
+        }
+
+        return null;
+    }
+
+    // VALIDAR LOS DATOS DE UNA INCAPACIDAD
+    private function validarDatos(array $datos, bool $registro = false): ?string
+    {
         $camposObligatorios = [
             'empleado_id',
             'fecha_inicio',
@@ -124,205 +103,286 @@ class IncapacidadController
             'dias_incapacidad'
         ];
 
-        foreach ($camposObligatorios as $campo) {
-            if (!isset($datos[$campo]) || $datos[$campo] === '') {
-                return $this->respuesta($response, [
-                    'error' => "El campo $campo es obligatorio"
-                ], 400);
+        if ($registro) {
+            foreach ($camposObligatorios as $campo) {
+                if (
+                    !isset($datos[$campo]) ||
+                    !is_scalar($datos[$campo]) ||
+                    trim((string) $datos[$campo]) === ''
+                ) {
+                    return "El campo $campo es obligatorio";
+                }
             }
         }
 
-        // Validar el ID del empleado
+        // VALIDAR ID DEL EMPLEADO
+        if (isset($datos['empleado_id'])) {
+            if (
+                !filter_var($datos['empleado_id'], FILTER_VALIDATE_INT) ||
+                (int) $datos['empleado_id'] <= 0
+            ) {
+                return 'El ID del empleado debe ser un entero positivo';
+            }
+        }
+
+        // VALIDAR TIPO
         if (
-            !filter_var($datos['empleado_id'], FILTER_VALIDATE_INT)
-            || (int) $datos['empleado_id'] <= 0
+            isset($datos['tipo']) &&
+            !in_array($datos['tipo'], $this->tiposPermitidos, true)
         ) {
-            return $this->respuesta($response, [
-                'error' => 'El ID del empleado debe ser un entero positivo'
-            ], 400);
+            return 'El tipo de incapacidad no es válido';
         }
 
-        // Comprobar que el empleado exista en ms-empleados
-        $existeEmpleado = $this->empleadoExiste(
-            (int) $datos['empleado_id']
-        );
-
-        if ($existeEmpleado === null) {
-            return $this->respuesta($response, [
-                'error' => 'No fue posible comunicarse con el microservicio de empleados'
-            ], 503);
+        // VALIDAR ESTADO
+        if (
+            isset($datos['estado']) &&
+            !in_array($datos['estado'], $this->estadosPermitidos, true)
+        ) {
+            return 'El estado de la incapacidad no es válido';
         }
 
-        if ($existeEmpleado === false) {
-            return $this->respuesta($response, [
-                'error' => 'El empleado indicado no existe'
-            ], 404);
-        }
-
-        // Validar el tipo de incapacidad
-        $tiposPermitidos = [
-            'enfermedad_general',
-            'accidente_laboral',
-            'licencia_medica',
-            'incapacidad_temporal'
+        // VALIDAR TEXTOS
+        $camposTexto = [
+            'diagnostico_general',
+            'entidad_medica',
+            'observaciones'
         ];
 
-        if (!in_array($datos['tipo'], $tiposPermitidos, true)) {
-            return $this->respuesta($response, [
-                'error' => 'El tipo de incapacidad no es válido'
-            ], 400);
+        foreach ($camposTexto as $campo) {
+            if (
+                array_key_exists($campo, $datos) &&
+                (
+                    !is_string($datos[$campo]) ||
+                    trim($datos[$campo]) === ''
+                )
+            ) {
+                return "El campo $campo debe contener texto y no puede estar vacío";
+            }
         }
 
-        // Validar las fechas
-        $fechaInicio = DateTime::createFromFormat(
-            '!Y-m-d',
-            $datos['fecha_inicio']
-        );
-
-        $fechaFin = DateTime::createFromFormat(
-            '!Y-m-d',
-            $datos['fecha_fin']
-        );
-
-        if (
-            !$fechaInicio
-            || $fechaInicio->format('Y-m-d') !== $datos['fecha_inicio']
-            || !$fechaFin
-            || $fechaFin->format('Y-m-d') !== $datos['fecha_fin']
-        ) {
-            return $this->respuesta($response, [
-                'error' => 'Las fechas deben tener el formato YYYY-MM-DD'
-            ], 400);
-        }
-
-        // Validar el orden de las fechas
-        if ($fechaFin < $fechaInicio) {
-            return $this->respuesta($response, [
-                'error' => 'La fecha final no puede ser anterior a la fecha inicial'
-            ], 400);
-        }
-
-        // Validar los días de incapacidad
-        $dias = filter_var(
-            $datos['dias_incapacidad'],
-            FILTER_VALIDATE_INT
-        );
-
-        if ($dias === false || $dias <= 0) {
-            return $this->respuesta($response, [
-                'error' => 'Los días de incapacidad deben ser un entero positivo'
-            ], 400);
-        }
-
-        // Calcular días incluyendo fecha inicial y final
-        $diasCalculados = $fechaInicio->diff($fechaFin)->days + 1;
-
-        if ($dias !== $diasCalculados) {
-            return $this->respuesta($response, [
-                'error' => "Los días de incapacidad deben ser $diasCalculados según las fechas"
-            ], 400);
-        }
-
-        // Validar el estado
-        $estadosPermitidos = [
-            'registrada',
-            'en_revision',
-            'aprobada',
-            'rechazada',
-            'finalizada'
+        // VALIDAR FECHAS Y DÍAS
+        $camposPeriodo = [
+            'fecha_inicio',
+            'fecha_fin',
+            'dias_incapacidad'
         ];
 
-        if (
-            isset($datos['estado'])
-            && !in_array($datos['estado'], $estadosPermitidos, true)
-        ) {
-            return $this->respuesta($response, [
-                'error' => 'El estado de la incapacidad no es válido'
-            ], 400);
+        $requierePeriodo = false;
+
+        foreach ($camposPeriodo as $campo) {
+            if (array_key_exists($campo, $datos)) {
+                $requierePeriodo = true;
+                break;
+            }
         }
 
-        // Registrar en la base de datos
-        $incapacidad = Incapacidad::create($datos);
+        if ($requierePeriodo) {
+            if (
+                !isset($datos['fecha_inicio']) ||
+                !isset($datos['fecha_fin']) ||
+                !isset($datos['dias_incapacidad'])
+            ) {
+                return 'Para validar el periodo debe enviar fecha inicial, fecha final y días de incapacidad';
+            }
 
-        return $this->respuesta($response, [
-            'mensaje' => 'Incapacidad registrada correctamente',
-            'datos' => $incapacidad
-        ], 201);
+            $errorPeriodo = $this->validarPeriodo($datos);
+
+            if ($errorPeriodo !== null) {
+                return $errorPeriodo;
+            }
+        }
+
+        return null;
     }
 
-    // PUT: actualizar una incapacidad
+    // GET: LISTAR TODAS LAS INCAPACIDADES
+    public function index(Request $request, Response $response): Response
+    {
+        try {
+            $incapacidades = Incapacidad::all();
+
+            return $this->respuesta($response, [
+                'mensaje' => 'Lista de incapacidades',
+                'datos' => $incapacidades
+            ]);
+
+        } catch (\Throwable $e) {
+            error_log('ERROR AL LISTAR INCAPACIDADES: ' . $e->getMessage());
+
+            return $this->respuesta($response, [
+                'error' => 'Error interno al consultar incapacidades'
+            ], 500);
+        }
+    }
+
+    // GET: CONSULTAR UNA INCAPACIDAD POR ID
+    public function show(
+        Request $request,
+        Response $response,
+        array $args
+    ): Response {
+        try {
+            $incapacidad = Incapacidad::find($args['id']);
+
+            if (!$incapacidad) {
+                return $this->respuesta($response, [
+                    'error' => 'Incapacidad no encontrada'
+                ], 404);
+            }
+
+            return $this->respuesta($response, [
+                'datos' => $incapacidad
+            ]);
+
+        } catch (\Throwable $e) {
+            error_log('ERROR AL CONSULTAR INCAPACIDAD: ' . $e->getMessage());
+
+            return $this->respuesta($response, [
+                'error' => 'Error interno al consultar incapacidad'
+            ], 500);
+        }
+    }
+
+    // POST: REGISTRAR UNA INCAPACIDAD
+    public function store(Request $request, Response $response): Response
+    {
+        try {
+            $datos = json_decode((string) $request->getBody(), true);
+
+            if (!is_array($datos)) {
+                return $this->respuesta($response, [
+                    'error' => 'El cuerpo debe contener JSON válido'
+                ], 400);
+            }
+
+            $error = $this->validarDatos($datos, true);
+
+            if ($error !== null) {
+                return $this->respuesta($response, [
+                    'error' => $error
+                ], 400);
+            }
+
+            $incapacidad = Incapacidad::create($datos);
+
+            return $this->respuesta($response, [
+                'mensaje' => 'Incapacidad registrada correctamente',
+                'datos' => $incapacidad
+            ], 201);
+
+        } catch (\Throwable $e) {
+            error_log('ERROR AL REGISTRAR INCAPACIDAD: ' . $e->getMessage());
+
+            return $this->respuesta($response, [
+                'error' => 'Error interno al registrar incapacidad'
+            ], 500);
+        }
+    }
+
+    // PUT: ACTUALIZAR UNA INCAPACIDAD
     public function update(
         Request $request,
         Response $response,
         array $args
     ): Response {
-        $incapacidad = Incapacidad::find($args['id']);
+        try {
+            $incapacidad = Incapacidad::find($args['id']);
 
-        if (!$incapacidad) {
+            if (!$incapacidad) {
+                return $this->respuesta($response, [
+                    'error' => 'Incapacidad no encontrada'
+                ], 404);
+            }
+
+            $datos = json_decode((string) $request->getBody(), true);
+
+            if (!is_array($datos) || empty($datos)) {
+                return $this->respuesta($response, [
+                    'error' => 'El cuerpo debe contener datos JSON válidos'
+                ], 400);
+            }
+
+            $camposPermitidos = [
+                'empleado_id',
+                'fecha_inicio',
+                'fecha_fin',
+                'tipo',
+                'diagnostico_general',
+                'entidad_medica',
+                'observaciones',
+                'dias_incapacidad',
+                'estado'
+            ];
+
+            $datosActualizacion = array_intersect_key(
+                $datos,
+                array_flip($camposPermitidos)
+            );
+
+            if (empty($datosActualizacion)) {
+                return $this->respuesta($response, [
+                    'error' => 'No se enviaron campos válidos para actualizar'
+                ], 400);
+            }
+
+            // COMBINAR DATOS NUEVOS CON LOS ACTUALES
+            $datosCompletos = array_merge(
+                $incapacidad->toArray(),
+                $datosActualizacion
+            );
+
+            $error = $this->validarDatos($datosCompletos);
+
+            if ($error !== null) {
+                return $this->respuesta($response, [
+                    'error' => $error
+                ], 400);
+            }
+
+            $incapacidad->fill($datosActualizacion);
+            $incapacidad->save();
+
             return $this->respuesta($response, [
-                'error' => 'Incapacidad no encontrada'
-            ], 404);
-        }
+                'mensaje' => 'Incapacidad actualizada correctamente',
+                'datos' => $incapacidad
+            ]);
 
-        $datos = json_decode((string) $request->getBody(), true);
+        } catch (\Throwable $e) {
+            error_log('ERROR AL ACTUALIZAR INCAPACIDAD: ' . $e->getMessage());
 
-        if (!is_array($datos)) {
             return $this->respuesta($response, [
-                'error' => 'El cuerpo debe contener JSON válido'
-            ], 400);
+                'error' => 'Error interno al actualizar incapacidad'
+            ], 500);
         }
-
-        // Campos que se pueden actualizar
-        $camposPermitidos = [
-            'empleado_id',
-            'fecha_inicio',
-            'fecha_fin',
-            'tipo',
-            'diagnostico_general',
-            'entidad_medica',
-            'observaciones',
-            'dias_incapacidad',
-            'estado'
-        ];
-
-        $datosActualizacion = array_intersect_key(
-            $datos,
-            array_flip($camposPermitidos)
-        );
-
-        if (empty($datosActualizacion)) {
-            return $this->respuesta($response, [
-                'error' => 'No se enviaron campos válidos para actualizar'
-            ], 400);
-        }
-
-        $incapacidad->fill($datosActualizacion);
-        $incapacidad->save();
-
-        return $this->respuesta($response, [
-            'mensaje' => 'Incapacidad actualizada correctamente',
-            'datos' => $incapacidad
-        ]);
     }
 
-    // DELETE: eliminar una incapacidad
+    // DELETE: ELIMINAR UNA INCAPACIDAD
     public function delete(
         Request $request,
         Response $response,
         array $args
     ): Response {
-        $incapacidad = Incapacidad::find($args['id']);
+        try {
+            $incapacidad = Incapacidad::find($args['id']);
 
-        if (!$incapacidad) {
+            if (!$incapacidad) {
+                return $this->respuesta($response, [
+                    'error' => 'Incapacidad no encontrada'
+                ], 404);
+            }
+
+            $incapacidad->delete();
+
             return $this->respuesta($response, [
-                'error' => 'Incapacidad no encontrada'
-            ], 404);
+                'mensaje' => 'Incapacidad eliminada correctamente'
+            ]);
+
+        } catch (\Throwable $e) {
+            error_log('ERROR AL ELIMINAR INCAPACIDAD: ' . $e->getMessage());
+
+            return $this->respuesta($response, [
+                'error' => 'Error interno al eliminar incapacidad'
+            ], 500);
         }
-
-        $incapacidad->delete();
-
-        return $this->respuesta($response, [
-            'mensaje' => 'Incapacidad eliminada correctamente'
-        ]);
     }
 }

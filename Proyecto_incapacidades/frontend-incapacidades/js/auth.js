@@ -12,6 +12,12 @@ let token = null;
 let usuarioActual = null;
 
 
+// PERMITIR QUE LOS DEMÁS MÓDULOS OBTENGAN EL TOKEN
+window.obtenerToken = function() {
+    return token;
+};
+
+
 // INICIAR SESIÓN
 formularioLogin.addEventListener("submit", async function(evento) {
 
@@ -68,19 +74,16 @@ formularioLogin.addEventListener("submit", async function(evento) {
 // CAMBIAR ENTRE SECCIONES
 function mostrarSeccion(nombre) {
 
-    // Ocultar todas las secciones
     document.querySelectorAll(".seccion").forEach(seccion => {
         seccion.classList.add("oculto");
     });
 
-    // Mostrar la sección seleccionada
     const seleccionada = document.getElementById(`seccion-${nombre}`);
 
     if (seleccionada) {
         seleccionada.classList.remove("oculto");
     }
 
-    // RESALTAR OPCIÓN ACTIVA DEL MENÚ
     document.querySelectorAll("[data-seccion]").forEach(boton => {
 
         boton.classList.remove("activo");
@@ -91,17 +94,14 @@ function mostrarSeccion(nombre) {
 
     });
 
-    // CARGAR EMPLEADOS
     if (nombre === "empleados") {
         window.cargarEmpleados();
     }
 
-    // CARGAR INCAPACIDADES
     if (nombre === "incapacidades") {
         window.cargarIncapacidades();
     }
 
-    // CARGAR SEGUIMIENTOS
     if (nombre === "seguimiento") {
         window.cargarSeguimiento();
     }
@@ -147,7 +147,6 @@ botonLogout.addEventListener("click", async function() {
         aplicacion.classList.add("oculto");
         pantallaLogin.classList.remove("oculto");
 
-        // Quitar selección del menú al cerrar sesión
         document.querySelectorAll("[data-seccion]").forEach(boton => {
             boton.classList.remove("activo");
         });

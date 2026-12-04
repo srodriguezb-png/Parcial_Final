@@ -1,12 +1,46 @@
 
+
 const API_SEGUIMIENTO = "http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-seguimiento/public";
 
 const CONTENEDOR_SEGUIMIENTO = document.getElementById("contenido-seguimiento");
 
-// LISTAR SEGUIMIENTOS
+
+// ========================================
+// OBTENER ENCABEZADOS DE AUTENTICACIÓN
+// ========================================
+
+function obtenerEncabezadosSeguimiento(incluirJSON = false) {
+
+    const tokenActual = window.obtenerToken();
+
+    if (!tokenActual) {
+        throw new Error("No hay una sesión activa. Inicia sesión nuevamente.");
+    }
+
+    const encabezados = {
+        "Authorization": `Bearer ${tokenActual}`
+    };
+
+    if (incluirJSON) {
+        encabezados["Content-Type"] = "application/json";
+    }
+
+    return encabezados;
+}
+
+
+// ========================================
+// 1. LISTAR SEGUIMIENTOS
+// ========================================
+
 window.cargarSeguimiento = async function () {
+
     try {
-        const respuesta = await fetch(`${API_SEGUIMIENTO}/seguimientos`);
+
+        const respuesta = await fetch(`${API_SEGUIMIENTO}/seguimientos`, {
+            headers: obtenerEncabezadosSeguimiento()
+        });
+
         const resultado = await respuesta.json();
 
         if (!respuesta.ok) {
@@ -62,14 +96,21 @@ window.cargarSeguimiento = async function () {
         `;
 
     } catch (error) {
+
         CONTENEDOR_SEGUIMIENTO.innerHTML =
             `<p>Error al cargar seguimientos: ${error.message}</p>`;
+
+        console.error("Error al cargar seguimientos:", error);
     }
 };
 
 
-// MOSTRAR FORMULARIO
+// ========================================
+// 2. MOSTRAR FORMULARIO
+// ========================================
+
 window.mostrarFormularioSeguimiento = function (seguimiento = null) {
+
     const editando = seguimiento !== null;
 
     CONTENEDOR_SEGUIMIENTO.innerHTML = `
@@ -99,10 +140,7 @@ window.mostrarFormularioSeguimiento = function (seguimiento = null) {
             <br><br>
 
             <label>Comentario:</label>
-            <textarea
-                id="comentario"
-                required
-            >${seguimiento ? seguimiento.comentario : ""}</textarea>
+            <textarea id="comentario" required>${seguimiento ? seguimiento.comentario : ""}</textarea>
 
             <br><br>
 
@@ -152,28 +190,39 @@ window.mostrarFormularioSeguimiento = function (seguimiento = null) {
 };
 
 
-// REGISTRAR O ACTUALIZAR
+// ========================================
+// 3. REGISTRAR O ACTUALIZAR
+// ========================================
+
 async function guardarSeguimiento(evento, id = null) {
+
     evento.preventDefault();
 
     const datos = {
+
         incapacidad_id: parseInt(document.getElementById("incapacidad_id").value),
+
         fecha: document.getElementById("fecha").value,
+
         comentario: document.getElementById("comentario").value.trim(),
+
         estado: document.getElementById("estado").value,
+
         usuario_responsable: document.getElementById("usuario_responsable").value.trim()
+
     };
 
     try {
+
         const respuesta = await fetch(
             id
                 ? `${API_SEGUIMIENTO}/seguimientos/${id}`
                 : `${API_SEGUIMIENTO}/seguimientos`,
             {
                 method: id ? "PUT" : "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
+
+                headers: obtenerEncabezadosSeguimiento(true),
+
                 body: JSON.stringify(datos)
             }
         );
@@ -189,15 +238,26 @@ async function guardarSeguimiento(evento, id = null) {
         window.cargarSeguimiento();
 
     } catch (error) {
+
         alert("Error: " + error.message);
+
+        console.error("Error al guardar seguimiento:", error);
     }
 }
 
 
-// EDITAR SEGUIMIENTO
+// ========================================
+// 4. EDITAR SEGUIMIENTO
+// ========================================
+
 window.editarSeguimiento = async function (id) {
+
     try {
-        const respuesta = await fetch(`${API_SEGUIMIENTO}/seguimientos/${id}`);
+
+        const respuesta = await fetch(`${API_SEGUIMIENTO}/seguimientos/${id}`, {
+            headers: obtenerEncabezadosSeguimiento()
+        });
+
         const resultado = await respuesta.json();
 
         if (!respuesta.ok) {
@@ -209,20 +269,32 @@ window.editarSeguimiento = async function (id) {
         window.mostrarFormularioSeguimiento(seguimiento);
 
     } catch (error) {
+
         alert("Error: " + error.message);
+
+        console.error("Error al consultar seguimiento:", error);
     }
 };
 
 
-// ELIMINAR SEGUIMIENTO
+// ========================================
+// 5. ELIMINAR SEGUIMIENTO
+// ========================================
+
 window.eliminarSeguimiento = async function (id) {
+
     if (!confirm("¿Estás seguro de eliminar este seguimiento?")) {
         return;
     }
 
     try {
+
         const respuesta = await fetch(`${API_SEGUIMIENTO}/seguimientos/${id}`, {
-            method: "DELETE"
+
+            method: "DELETE",
+
+            headers: obtenerEncabezadosSeguimiento()
+
         });
 
         const resultado = await respuesta.json();
@@ -236,6 +308,9 @@ window.eliminarSeguimiento = async function (id) {
         window.cargarSeguimiento();
 
     } catch (error) {
+
         alert("Error: " + error.message);
+
+        console.error("Error al eliminar seguimiento:", error);
     }
 };

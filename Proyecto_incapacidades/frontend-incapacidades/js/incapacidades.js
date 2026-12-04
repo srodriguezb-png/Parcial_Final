@@ -13,6 +13,30 @@
 
 
     // ========================================
+    // OBTENER ENCABEZADOS DE AUTENTICACIÓN
+    // ========================================
+
+    function obtenerEncabezados(incluirJSON = false) {
+
+        const tokenActual = window.obtenerToken();
+
+        if (!tokenActual) {
+            throw new Error("No hay una sesión activa. Inicia sesión nuevamente.");
+        }
+
+        const encabezados = {
+            "Authorization": `Bearer ${tokenActual}`
+        };
+
+        if (incluirJSON) {
+            encabezados["Content-Type"] = "application/json";
+        }
+
+        return encabezados;
+    }
+
+
+    // ========================================
     // 1. CARGAR LISTADO DE INCAPACIDADES
     // ========================================
 
@@ -22,7 +46,10 @@
 
         try {
 
-            const respuesta = await fetch(`${API_INCAPACIDADES}/incapacidades`);
+            const respuesta = await fetch(`${API_INCAPACIDADES}/incapacidades`, {
+                headers: obtenerEncabezados()
+            });
+
             const resultado = await respuesta.json();
 
             if (!respuesta.ok) {
@@ -133,7 +160,10 @@
 
         try {
 
-            const respuesta = await fetch(`${API_EMPLEADOS_INCAPACIDADES}/empleados`);
+            const respuesta = await fetch(`${API_EMPLEADOS_INCAPACIDADES}/empleados`, {
+                headers: obtenerEncabezados()
+            });
+
             const resultado = await respuesta.json();
 
             if (!respuesta.ok) {
@@ -244,7 +274,10 @@
 
             // Consultar incapacidad
             const respuestaIncapacidad = await fetch(
-                `${API_INCAPACIDADES}/incapacidades/${id}`
+                `${API_INCAPACIDADES}/incapacidades/${id}`,
+                {
+                    headers: obtenerEncabezados()
+                }
             );
 
             const resultadoIncapacidad = await respuestaIncapacidad.json();
@@ -258,7 +291,10 @@
 
             // Consultar empleados
             const respuestaEmpleados = await fetch(
-                `${API_EMPLEADOS_INCAPACIDADES}/empleados`
+                `${API_EMPLEADOS_INCAPACIDADES}/empleados`,
+                {
+                    headers: obtenerEncabezados()
+                }
             );
 
             const resultadoEmpleados = await respuestaEmpleados.json();
@@ -461,9 +497,7 @@
                             {
                                 method: "PUT",
 
-                                headers: {
-                                    "Content-Type": "application/json"
-                                },
+                                headers: obtenerEncabezados(true),
 
                                 body: JSON.stringify(datosActualizados)
                             }
@@ -564,9 +598,7 @@
 
                 method: "POST",
 
-                headers: {
-                    "Content-Type": "application/json"
-                },
+                headers: obtenerEncabezados(true),
 
                 body: JSON.stringify(incapacidad)
 
@@ -613,7 +645,8 @@
             const respuesta = await fetch(
                 `${API_INCAPACIDADES}/incapacidades/${id}`,
                 {
-                    method: "DELETE"
+                    method: "DELETE",
+                    headers: obtenerEncabezados()
                 }
             );
 
@@ -640,4 +673,3 @@
     };
 
 })();
-

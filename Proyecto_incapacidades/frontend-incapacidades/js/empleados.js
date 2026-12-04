@@ -5,6 +5,30 @@ const contenidoEmpleados = document.getElementById("contenido-empleados");
 
 
 // ========================================
+// OBTENER ENCABEZADOS DE AUTENTICACIÓN
+// ========================================
+
+function obtenerEncabezados(incluirJSON = false) {
+
+    const tokenActual = window.obtenerToken();
+
+    if (!tokenActual) {
+        throw new Error("No hay una sesión activa. Inicia sesión nuevamente.");
+    }
+
+    const encabezados = {
+        "Authorization": `Bearer ${tokenActual}`
+    };
+
+    if (incluirJSON) {
+        encabezados["Content-Type"] = "application/json";
+    }
+
+    return encabezados;
+}
+
+
+// ========================================
 // 1. CARGAR LISTADO DE EMPLEADOS
 // ========================================
 
@@ -14,7 +38,10 @@ window.cargarEmpleados = async function() {
 
     try {
 
-        const respuesta = await fetch(`${API_EMPLEADOS}/empleados`);
+        const respuesta = await fetch(`${API_EMPLEADOS}/empleados`, {
+            headers: obtenerEncabezados()
+        });
+
         const resultado = await respuesta.json();
 
         if (!respuesta.ok) {
@@ -199,7 +226,6 @@ async function registrarEmpleado(evento) {
     evento.preventDefault();
 
     const mensaje = document.getElementById("mensaje-empleado");
-
     const empleado = obtenerDatosFormulario();
 
     mensaje.textContent = "Registrando empleado...";
@@ -210,9 +236,7 @@ async function registrarEmpleado(evento) {
 
             method: "POST",
 
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: obtenerEncabezados(true),
 
             body: JSON.stringify(empleado)
 
@@ -248,7 +272,9 @@ window.editarEmpleado = async function(id) {
 
     try {
 
-        const respuesta = await fetch(`${API_EMPLEADOS}/empleados/${id}`);
+        const respuesta = await fetch(`${API_EMPLEADOS}/empleados/${id}`, {
+            headers: obtenerEncabezados()
+        });
 
         const resultado = await respuesta.json();
 
@@ -256,10 +282,8 @@ window.editarEmpleado = async function(id) {
             throw new Error(resultado.error || "No se encontró el empleado");
         }
 
-        // Obtener los datos del empleado
         const empleado = resultado.datos;
 
-        // Mostrar el formulario con sus datos actuales
         crearFormularioEmpleado(empleado, true);
 
     } catch (error) {
@@ -282,7 +306,6 @@ async function actualizarEmpleado(evento, id) {
     evento.preventDefault();
 
     const mensaje = document.getElementById("mensaje-empleado");
-
     const empleado = obtenerDatosFormulario();
 
     mensaje.textContent = "Actualizando empleado...";
@@ -293,9 +316,7 @@ async function actualizarEmpleado(evento, id) {
 
             method: "PUT",
 
-            headers: {
-                "Content-Type": "application/json"
-            },
+            headers: obtenerEncabezados(true),
 
             body: JSON.stringify(empleado)
 
@@ -309,7 +330,6 @@ async function actualizarEmpleado(evento, id) {
 
         alert("Empleado actualizado correctamente");
 
-        // Volver a cargar el listado
         cargarEmpleados();
 
     } catch (error) {
@@ -354,13 +374,13 @@ function obtenerDatosFormulario() {
 
 }
 
+
 // ========================================
 // 8. ELIMINAR EMPLEADO
 // ========================================
 
 window.eliminarEmpleado = async function(id) {
 
-    // Confirmar antes de eliminar
     const confirmar = confirm(
         "¿Estás seguro de que deseas eliminar este empleado?"
     );
@@ -373,7 +393,9 @@ window.eliminarEmpleado = async function(id) {
 
         const respuesta = await fetch(`${API_EMPLEADOS}/empleados/${id}`, {
 
-            method: "DELETE"
+            method: "DELETE",
+
+            headers: obtenerEncabezados()
 
         });
 
@@ -385,7 +407,6 @@ window.eliminarEmpleado = async function(id) {
 
         alert("Empleado eliminado correctamente");
 
-        // Actualizar el listado
         cargarEmpleados();
 
     } catch (error) {

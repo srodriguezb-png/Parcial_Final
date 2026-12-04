@@ -2,7 +2,7 @@
 ## Sistema Web de Gestión de Incapacidades Médicas
 
 **Proyecto:** Sistema Web de Gestión de Incapacidades Médicas  
-**Tecnologías:** PHP 8, Slim Framework, Eloquent ORM, Composer, MySQL, HTML, CSS y JavaScript.
+**Tecnologías:** PHP 8, Slim Framework 4, Eloquent ORM, Composer, MySQL, HTML, CSS y JavaScript.
 
 ---
 
@@ -10,7 +10,7 @@
 
 Este documento describe los endpoints REST desarrollados para el Sistema Web de Gestión de Incapacidades Médicas.
 
-El backend está organizado en cuatro microservicios independientes:
+El backend está organizado en cuatro microservicios:
 
 - `ms-auth`: autenticación y gestión de sesiones.
 - `ms-empleados`: administración de empleados.
@@ -18,6 +18,8 @@ El backend está organizado en cuatro microservicios independientes:
 - `ms-seguimiento`: registro y consulta del seguimiento de las incapacidades.
 
 Los servicios reciben y responden información en formato JSON mediante los métodos HTTP GET, POST, PUT y DELETE.
+
+El sistema utiliza autenticación mediante tokens para proteger las operaciones de los microservicios. El usuario debe iniciar sesión para obtener un token que será enviado en las solicitudes a los endpoints protegidos.
 
 ## 2. Tecnologías utilizadas
 
@@ -42,11 +44,31 @@ Las solicitudes que envían información al backend utilizan el formato JSON.
 Content-Type: application/json
 ```
 
-Para las rutas protegidas del microservicio de autenticación se utiliza el encabezado:
+**Encabezado de autenticación para las rutas protegidas:**
 
 ```http
 Authorization: Bearer TOKEN
 ```
+
+El token se obtiene al iniciar sesión mediante el endpoint `/auth/login`.
+
+### 3.1 Funcionamiento de la autenticación
+
+El sistema implementa autenticación mediante tokens almacenados en la base de datos del microservicio `ms-auth`.
+
+El funcionamiento es el siguiente:
+
+1. El usuario envía sus credenciales al endpoint de inicio de sesión.
+2. El sistema verifica las credenciales y genera un token.
+3. El token queda almacenado en la base de datos y la sesión se activa.
+4. El frontend conserva el token durante la sesión.
+5. Las solicitudes a las rutas protegidas incluyen el token en el encabezado `Authorization`.
+6. El middleware comprueba que el token exista, que la sesión esté activa y que el usuario tenga estado activo.
+7. Si la autenticación es válida, se permite continuar con la solicitud. De lo contrario, se devuelve una respuesta HTTP 401.
+
+Al cerrar sesión, el token se elimina de la base de datos y la sesión queda inactiva.
+
+Los microservicios de empleados, incapacidades y seguimiento utilizan un middleware de autenticación propio que consulta la base de datos de autenticación mediante una conexión configurada para ese propósito.
 
 ---
 
@@ -62,6 +84,7 @@ Este microservicio permite registrar usuarios, iniciar sesión, consultar el per
 
 - **Método:** POST
 - **Endpoint:** `/auth/registrar`
+- **Autenticación:** No requiere token.
 - **Descripción:** Registra un nuevo usuario en el sistema.
 
 **Datos enviados (JSON):**
@@ -95,6 +118,7 @@ Este microservicio permite registrar usuarios, iniciar sesión, consultar el per
 
 - **Método:** POST
 - **Endpoint:** `/auth/login`
+- **Autenticación:** No requiere token.
 - **Descripción:** Verifica las credenciales del usuario y genera un token de autenticación.
 
 **Datos enviados (JSON):**
@@ -128,6 +152,7 @@ Este microservicio permite registrar usuarios, iniciar sesión, consultar el per
 
 - **Método:** GET
 - **Endpoint:** `/auth/perfil`
+- **Autenticación:** Requiere token.
 - **Descripción:** Consulta la información del usuario autenticado.
 
 **Encabezado requerido:**
@@ -155,6 +180,7 @@ Authorization: Bearer TOKEN
 
 - **Método:** POST
 - **Endpoint:** `/auth/logout`
+- **Autenticación:** Requiere token.
 - **Descripción:** Cierra la sesión del usuario autenticado e invalida su token.
 
 **Encabezado requerido:**
@@ -181,11 +207,19 @@ Authorization: Bearer TOKEN
 
 Este microservicio permite administrar la información de los empleados mediante operaciones CRUD.
 
+**Autenticación:** Todos los endpoints requieren un token Bearer válido.
+
 ### 5.1 Listar empleados
 
 - **Método:** GET
 - **Endpoint:** `/empleados`
 - **Descripción:** Obtiene la lista de todos los empleados registrados.
+
+**Encabezado requerido:**
+
+```http
+Authorization: Bearer TOKEN
+```
 
 **Respuesta exitosa (200):**
 
@@ -202,6 +236,12 @@ Este microservicio permite administrar la información de los empleados mediante
 - **Endpoint:** `/empleados/{id}`
 - **Descripción:** Consulta un empleado utilizando su identificador.
 
+**Encabezado requerido:**
+
+```http
+Authorization: Bearer TOKEN
+```
+
 **Respuesta exitosa (200):**
 
 ```json
@@ -215,7 +255,8 @@ Este microservicio permite administrar la información de los empleados mediante
     "telefono": "3001234567",
     "cargo": "Desarrollador",
     "area": "Sistemas",
-    "fecha_ingreso": "2026-01-15"
+    "fecha_ingreso": "2026-01-15",
+    "estado": "activo"
   }
 }
 ```
@@ -234,6 +275,13 @@ Este microservicio permite administrar la información de los empleados mediante
 - **Endpoint:** `/empleados`
 - **Descripción:** Registra un nuevo empleado.
 
+**Encabezados requeridos:**
+
+```http
+Authorization: Bearer TOKEN
+Content-Type: application/json
+```
+
 **Datos enviados (JSON):**
 
 ```json
@@ -245,13 +293,19 @@ Este microservicio permite administrar la información de los empleados mediante
   "telefono": "3001234567",
   "cargo": "Desarrollador",
   "area": "Sistemas",
-  "fecha_ingreso": "2026-01-15"
+  "fecha_ingreso": "2026-01-15",
+  "estado": "activo"
 }
 ```
 
 **Validaciones implementadas:**
 
-- Se exige que estén presentes los campos nombres, apellidos, documento, correo, teléfono, cargo, área y fecha de ingreso.
+- Los campos nombres, apellidos, documento, correo, teléfono, cargo, área, fecha de ingreso y estado son obligatorios.
+- Los datos deben tener valores válidos.
+- El correo debe tener un formato válido.
+- El estado debe ser `activo` o `inactivo`.
+- No se permite registrar documentos o correos que ya estén asociados a otro empleado.
+- Los datos duplicados generan una respuesta HTTP 409.
 
 **Respuesta exitosa (201):**
 
@@ -268,6 +322,13 @@ Este microservicio permite administrar la información de los empleados mediante
 - **Endpoint:** `/empleados/{id}`
 - **Descripción:** Actualiza la información de un empleado existente.
 
+**Encabezados requeridos:**
+
+```http
+Authorization: Bearer TOKEN
+Content-Type: application/json
+```
+
 **Datos enviados (JSON):**
 
 ```json
@@ -276,6 +337,15 @@ Este microservicio permite administrar la información de los empleados mediante
   "area": "Tecnología"
 }
 ```
+
+**Validaciones implementadas:**
+
+- El empleado debe existir.
+- Se aceptan únicamente los campos permitidos para actualización.
+- Los valores enviados deben ser válidos y no pueden estar vacíos.
+- Si se modifica el correo, debe tener un formato válido.
+- Si se modifica el estado, debe ser `activo` o `inactivo`.
+- No se permiten documentos o correos duplicados en otros empleados.
 
 **Respuesta exitosa (200):**
 
@@ -299,6 +369,12 @@ Este microservicio permite administrar la información de los empleados mediante
 - **Método:** DELETE
 - **Endpoint:** `/empleados/{id}`
 - **Descripción:** Elimina un empleado mediante su identificador.
+
+**Encabezado requerido:**
+
+```http
+Authorization: Bearer TOKEN
+```
 
 **Respuesta exitosa (200):**
 
@@ -326,11 +402,19 @@ Este microservicio permite administrar la información de los empleados mediante
 
 Este microservicio permite registrar, consultar, actualizar y eliminar incapacidades médicas.
 
+**Autenticación:** Todos los endpoints requieren un token Bearer válido.
+
 ### 6.1 Listar incapacidades
 
 - **Método:** GET
 - **Endpoint:** `/incapacidades`
 - **Descripción:** Obtiene todas las incapacidades registradas.
+
+**Encabezado requerido:**
+
+```http
+Authorization: Bearer TOKEN
+```
 
 **Respuesta exitosa (200):**
 
@@ -346,6 +430,12 @@ Este microservicio permite registrar, consultar, actualizar y eliminar incapacid
 - **Método:** GET
 - **Endpoint:** `/incapacidades/{id}`
 - **Descripción:** Consulta una incapacidad mediante su identificador.
+
+**Encabezado requerido:**
+
+```http
+Authorization: Bearer TOKEN
+```
 
 **Respuesta exitosa (200):**
 
@@ -379,6 +469,13 @@ Este microservicio permite registrar, consultar, actualizar y eliminar incapacid
 - **Endpoint:** `/incapacidades`
 - **Descripción:** Registra una nueva incapacidad médica asociada a un empleado.
 
+**Encabezados requeridos:**
+
+```http
+Authorization: Bearer TOKEN
+Content-Type: application/json
+```
+
 **Datos enviados (JSON):**
 
 ```json
@@ -398,11 +495,12 @@ Este microservicio permite registrar, consultar, actualizar y eliminar incapacid
 
 - Se requieren empleado, fechas, tipo, diagnóstico general, entidad médica y días de incapacidad.
 - El ID del empleado debe ser un entero positivo.
-- Se consulta el microservicio de empleados para verificar que el empleado exista.
-- Se valida que el tipo corresponda a uno de los valores permitidos: `enfermedad_general`, `accidente_laboral`, `licencia_medica` o `incapacidad_temporal`.
-- Las fechas deben tener el formato `YYYY-MM-DD`.
+- No se realiza una solicitud HTTP al microservicio de empleados para comprobar la existencia del empleado.
+- El tipo debe corresponder a uno de los valores permitidos: `enfermedad_general`, `accidente_laboral`, `licencia_medica` o `incapacidad_temporal`.
+- Las fechas deben tener el formato `YYYY-MM-DD` y representar fechas válidas.
 - La fecha final no puede ser anterior a la fecha inicial.
-- Los días de incapacidad deben ser un entero positivo y coincidir con la diferencia entre las fechas, contando ambos días.
+- El frontend calcula automáticamente los días de incapacidad incluyendo las fechas inicial y final.
+- El backend comprueba que los días enviados sean un entero positivo y coincidan con el periodo calculado.
 - Si se envía el estado, debe pertenecer a los valores permitidos: `registrada`, `en_revision`, `aprobada`, `rechazada` o `finalizada`.
 
 **Respuesta exitosa (201):**
@@ -419,6 +517,13 @@ Este microservicio permite registrar, consultar, actualizar y eliminar incapacid
 - **Método:** PUT
 - **Endpoint:** `/incapacidades/{id}`
 - **Descripción:** Actualiza los campos permitidos de una incapacidad existente.
+
+**Encabezados requeridos:**
+
+```http
+Authorization: Bearer TOKEN
+Content-Type: application/json
+```
 
 **Datos enviados (JSON):**
 
@@ -447,6 +552,9 @@ Este microservicio permite registrar, consultar, actualizar y eliminar incapacid
 - El cuerpo debe contener JSON válido.
 - Se debe enviar al menos un campo permitido para actualizar.
 - Se filtran los campos que no están autorizados para actualización.
+- Se validan los valores de los campos enviados.
+- Cuando se modifican las fechas o los días, se comprueba que el periodo completo sea válido y que los días coincidan con las fechas.
+- Los cambios se validan junto con los datos actuales de la incapacidad.
 
 **Respuesta exitosa (200):**
 
@@ -470,6 +578,12 @@ Este microservicio permite registrar, consultar, actualizar y eliminar incapacid
 - **Método:** DELETE
 - **Endpoint:** `/incapacidades/{id}`
 - **Descripción:** Elimina una incapacidad mediante su identificador.
+
+**Encabezado requerido:**
+
+```http
+Authorization: Bearer TOKEN
+```
 
 **Respuesta exitosa (200):**
 
@@ -497,11 +611,19 @@ Este microservicio permite registrar, consultar, actualizar y eliminar incapacid
 
 Este microservicio permite registrar y consultar el historial de seguimiento de las incapacidades médicas, incluyendo fechas, comentarios, estados y usuarios responsables.
 
+**Autenticación:** Todos los endpoints requieren un token Bearer válido.
+
 ### 7.1 Listar todos los seguimientos
 
 - **Método:** GET
 - **Endpoint:** `/seguimientos`
 - **Descripción:** Obtiene todos los registros de seguimiento.
+
+**Encabezado requerido:**
+
+```http
+Authorization: Bearer TOKEN
+```
 
 **Respuesta exitosa (200):**
 
@@ -517,6 +639,12 @@ Este microservicio permite registrar y consultar el historial de seguimiento de 
 - **Método:** GET
 - **Endpoint:** `/seguimientos/{id}`
 - **Descripción:** Busca un seguimiento mediante su identificador.
+
+**Encabezado requerido:**
+
+```http
+Authorization: Bearer TOKEN
+```
 
 **Respuesta exitosa (200):**
 
@@ -545,7 +673,14 @@ Este microservicio permite registrar y consultar el historial de seguimiento de 
 
 - **Método:** POST
 - **Endpoint:** `/seguimientos`
-- **Descripción:** Registra un nuevo seguimiento asociado a una incapacidad existente.
+- **Descripción:** Registra un nuevo seguimiento asociado a una incapacidad.
+
+**Encabezados requeridos:**
+
+```http
+Authorization: Bearer TOKEN
+Content-Type: application/json
+```
 
 **Datos enviados (JSON):**
 
@@ -563,10 +698,11 @@ Este microservicio permite registrar y consultar el historial de seguimiento de 
 
 - Todos los campos son obligatorios.
 - El ID de la incapacidad debe ser un entero positivo.
-- Se verifica que la incapacidad exista en el microservicio de incapacidades.
+- No se realiza una solicitud HTTP al microservicio de incapacidades para comprobar la existencia de la incapacidad.
 - La fecha debe tener el formato `YYYY-MM-DD` y ser válida.
 - El estado debe pertenecer a los valores permitidos: `registrada`, `en_revision`, `aprobada`, `rechazada` o `finalizada`.
 - El comentario y el usuario responsable deben ser textos válidos y no pueden estar vacíos.
+- Se eliminan espacios innecesarios al inicio y al final del comentario y del usuario responsable.
 
 **Respuesta exitosa (201):**
 
@@ -582,6 +718,13 @@ Este microservicio permite registrar y consultar el historial de seguimiento de 
 - **Método:** PUT
 - **Endpoint:** `/seguimientos/{id}`
 - **Descripción:** Actualiza uno o varios campos de un seguimiento existente.
+
+**Encabezados requeridos:**
+
+```http
+Authorization: Bearer TOKEN
+Content-Type: application/json
+```
 
 **Datos enviados (JSON):**
 
@@ -603,12 +746,14 @@ Este microservicio permite registrar y consultar el historial de seguimiento de 
 **Validaciones implementadas:**
 
 - El seguimiento debe existir.
-- El cuerpo debe contener JSON válido.
+- El cuerpo debe contener JSON válido y no estar vacío.
 - Debe enviarse al menos un campo permitido para actualizar.
-- Si se modifica la incapacidad, su ID debe ser un entero positivo y la incapacidad debe existir.
+- Se ignoran los campos que no están autorizados para modificación.
+- Si se modifica la incapacidad, su ID debe ser un entero positivo.
 - Si se modifica la fecha, debe tener el formato `YYYY-MM-DD` y ser válida.
-- El estado debe pertenecer a los valores permitidos.
+- Si se modifica el estado, debe pertenecer a los valores permitidos.
 - El comentario y el usuario responsable no pueden estar vacíos.
+- Se eliminan espacios innecesarios al inicio y al final de los textos.
 
 **Respuesta exitosa (200):**
 
@@ -632,6 +777,12 @@ Este microservicio permite registrar y consultar el historial de seguimiento de 
 - **Método:** DELETE
 - **Endpoint:** `/seguimientos/{id}`
 - **Descripción:** Elimina un registro de seguimiento mediante su identificador.
+
+**Encabezado requerido:**
+
+```http
+Authorization: Bearer TOKEN
+```
 
 **Respuesta exitosa (200):**
 
@@ -660,10 +811,36 @@ Los siguientes códigos se utilizan en las operaciones de los microservicios, se
 | 200 | Operación realizada correctamente |
 | 201 | Registro creado correctamente |
 | 400 | Datos enviados incorrectos o incompletos |
-| 401 | No autorizado o token inválido |
+| 401 | No autorizado, token no proporcionado, inválido o sesión inactiva |
 | 404 | Recurso no encontrado |
-| 409 | Conflicto por datos duplicados |
-| 503 | No fue posible comunicarse con otro microservicio |
+| 409 | Conflicto por datos duplicados en el microservicio de empleados |
+| 500 | Error interno durante la ejecución de una operación |
+
+### 8.1 Ejemplos de respuestas de autenticación
+
+**Token no proporcionado (401):**
+
+```json
+{
+  "error": "Token no proporcionado"
+}
+```
+
+**Token inválido o sesión inactiva (401):**
+
+```json
+{
+  "error": "Token inválido o sesión inactiva"
+}
+```
+
+**Error interno (500):**
+
+```json
+{
+  "error": "Error interno al consultar seguimientos"
+}
+```
 
 ---
 
@@ -673,6 +850,9 @@ Los siguientes códigos se utilizan en las operaciones de los microservicios, se
 - Cada microservicio cuenta con sus propias rutas, controladores, modelos y conexión a su base de datos.
 - Las operaciones CRUD permiten administrar empleados, incapacidades y seguimientos.
 - El microservicio de autenticación genera y valida tokens para administrar las sesiones de los usuarios.
-- El frontend consume los endpoints mediante solicitudes Fetch de JavaScript.
+- Los microservicios protegidos utilizan middleware para verificar la autenticación antes de ejecutar sus operaciones.
+- La validación del token se realiza mediante una conexión a la base de datos de autenticación.
+- No se implementa comunicación HTTP entre los microservicios ni un API Gateway.
+- El frontend consume los endpoints mediante solicitudes Fetch de JavaScript e incluye el token de autenticación en las solicitudes protegidas.
 
 **Fin de la documentación.**

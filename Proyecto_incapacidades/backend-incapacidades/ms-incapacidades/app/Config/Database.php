@@ -5,6 +5,7 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 
 $capsule = new Capsule();
 
+// CONEXIÓN PRINCIPAL: INCAPACIDADES
 $capsule->addConnection([
     'driver' => 'mysql',
     'host' => '127.0.0.1',
@@ -15,6 +16,18 @@ $capsule->addConnection([
     'collation' => 'utf8mb4_unicode_ci',
     'prefix' => ''
 ]);
+
+// CONEXIÓN PARA VALIDAR USUARIOS Y TOKENS
+$capsule->addConnection([
+    'driver' => 'mysql',
+    'host' => '127.0.0.1',
+    'database' => 'ms_auth_db',
+    'username' => 'root',
+    'password' => '',
+    'charset' => 'utf8mb4',
+    'collation' => 'utf8mb4_unicode_ci',
+    'prefix' => ''
+], 'auth');
 
 $capsule->setAsGlobal();
 $capsule->bootEloquent();

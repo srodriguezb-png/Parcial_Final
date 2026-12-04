@@ -40,3 +40,24 @@ Authorization: Bearer {{login.response.body.$.token}}
 GET http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-auth/public/auth/perfil
 Authorization: Bearer {{login.response.body.$.token}}
 
+
+### LOGIN - PRUEBA01
+POST http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-auth/public/auth/login
+Content-Type: application/json
+Accept: application/json
+
+{
+    "usuario": "prueba01",
+    "contrasena": "Prueba2026"
+}
+
+### CERRAR SESIÓN
+POST http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-auth/public/auth/logout
+Authorization: Bearer TU_TOKEN_ACTUAL
+Accept: application/json
+
+### CONSULTAR EMPLEADOS CON TOKEN NUEVO
+GET http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-empleados/public/empleados
+Accept: application/json
+Authorization: Bearer 0af70203378a2d730edb9a95ce369de32576eb78e7d99d278e18b613b1967a9c
+

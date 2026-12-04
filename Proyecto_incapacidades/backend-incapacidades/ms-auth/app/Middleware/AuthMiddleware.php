@@ -26,7 +26,7 @@ class AuthMiddleware
         // Obtener el encabezado Authorization
         $encabezado = $request->getHeaderLine('Authorization');
 
-        // Comprobar que tenga el formato Bearer
+        // Comprobar el formato Bearer
         if (!preg_match('/^Bearer\s+(\S+)$/i', $encabezado, $coincidencias)) {
             return $this->respuestaError(
                 'Token de autenticación requerido',
@@ -37,13 +37,13 @@ class AuthMiddleware
         // Extraer el token
         $token = $coincidencias[1];
 
-        // Buscar el usuario con ese token
+        // Consultar usuarios en la conexión predeterminada de ms-auth
         $usuario = Usuario::where('token', $token)
             ->where('sesion_activa', 1)
             ->where('estado', 'activo')
             ->first();
 
-        // Comprobar que el token pertenezca a una sesión activa
+        // Comprobar si la sesión es válida
         if (!$usuario) {
             return $this->respuestaError(
                 'Token inválido o sesión inactiva',
@@ -51,10 +51,10 @@ class AuthMiddleware
             );
         }
 
-        // Guardar el usuario en la solicitud
+        // Guardar el usuario autenticado
         $request = $request->withAttribute('usuario', $usuario);
 
-        // Permitir continuar con la ruta protegida
+        // Continuar con la petición
         return $handler->handle($request);
     }
 
