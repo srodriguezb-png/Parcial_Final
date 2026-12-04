@@ -1,0 +1,42 @@
+
+### REGISTRAR USUARIO
+POST http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-auth/public/auth/registrar
+Content-Type: application/json
+
+{
+    "nombre": "Usuario Prueba",
+    "correo": "prueba@correo.com",
+    "usuario": "prueba01",
+    "contrasena": "CAMBIAR_CONTRASENA"
+}
+
+###
+
+### INICIAR SESION
+# @name login
+POST http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-auth/public/auth/login
+Content-Type: application/json
+
+{
+    "usuario": "prueba01",
+    "contrasena": "CAMBIAR_CONTRASENA"
+}
+
+###
+
+### CONSULTAR PERFIL
+GET http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-auth/public/auth/perfil
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+
+### CERRAR SESION
+POST http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-auth/public/auth/logout
+Authorization: Bearer {{login.response.body.$.token}}
+
+###
+
+### CONSULTAR PERFIL DESPUES DEL LOGOUT
+GET http://localhost/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-auth/public/auth/perfil
+Authorization: Bearer {{login.response.body.$.token}}
+
