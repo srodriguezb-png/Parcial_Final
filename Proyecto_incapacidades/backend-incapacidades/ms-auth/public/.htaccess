@@ -1,0 +1,9 @@
+
+RewriteEngine On
+
+# Si el archivo o directorio existe, permitir acceso directo
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+
+# Enviar las demás solicitudes a index.php
+RewriteRule ^ index.php [QSA,L]

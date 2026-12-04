@@ -1,28 +1,35 @@
 
 <?php
 
-// Cargar las dependencias instaladas por Composer
-require_once __DIR__ . '/../vendor/autoload.php';
-
-// Importar Slim
 use Slim\Factory\AppFactory;
 
-// Crear la aplicación
+require_once __DIR__ . '/../vendor/autoload.php';
+
+// Conectar con la base de datos
+require_once __DIR__ . '/../app/Config/Database.php';
+
+// Crear la aplicación Slim
 $app = AppFactory::create();
 
-// Configurar la ruta base de la API
-$app->setBasePath('');
+// Configurar la ruta base del microservicio
+$app->setBasePath(
+    '/Parcial_Final/Proyecto_incapacidades/backend-incapacidades/ms-auth/public'
+);
 
-// Permitir recibir JSON en las solicitudes
+// Permitir recibir datos JSON
 $app->addBodyParsingMiddleware();
 
-// Ruta inicial para comprobar que la API funciona
+// Cargar las rutas de autenticación
+$rutasAuth = require __DIR__ . '/../app/Routes/auth.php';
+$rutasAuth($app);
+
+// Ruta principal para comprobar el servicio
 $app->get('/', function ($request, $response) {
 
     $datos = [
-        "mensaje" => "Microservicio de autenticación funcionando",
-        "servicio" => "ms-auth",
-        "estado" => "activo"
+        'mensaje' => 'Microservicio de autenticación funcionando',
+        'servicio' => 'ms-auth',
+        'estado' => 'activo'
     ];
 
     $response->getBody()->write(
@@ -35,6 +42,5 @@ $app->get('/', function ($request, $response) {
     );
 });
 
-// Ejecutar la aplicación
+// Ejecutar el microservicio
 $app->run();
-
