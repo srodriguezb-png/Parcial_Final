@@ -4,34 +4,32 @@
 use Illuminate\Database\Capsule\Manager as Capsule;
 use Dotenv\Dotenv;
 
-require_once __DIR__ . '/../../vendor/autoload.php';
-
-// Cargar las variables del archivo .env
+// Cargar las variables de entorno
 $dotenv = Dotenv::createImmutable(__DIR__ . '/../..');
-$dotenv->load();
+$dotenv->safeLoad();
 
-// Crear la conexión con las bases de datos
+// Crear el administrador de conexiones
 $capsule = new Capsule();
 
-// CONEXIÓN PRINCIPAL: SEGUIMIENTO
+// CONEXIÓN PRINCIPAL: BASE DE DATOS DE SEGUIMIENTO
 $capsule->addConnection([
     'driver' => 'mysql',
-    'host' => $_ENV['DB_HOST'],
-    'database' => $_ENV['DB_DATABASE'],
-    'username' => $_ENV['DB_USERNAME'],
-    'password' => $_ENV['DB_PASSWORD'],
+    'host' => $_ENV['DB_HOST'] ?? '127.0.0.1',
+    'database' => $_ENV['DB_DATABASE'] ?? 'ms_seguimiento_db',
+    'username' => $_ENV['DB_USERNAME'] ?? 'root',
+    'password' => $_ENV['DB_PASSWORD'] ?? '',
     'charset' => 'utf8mb4',
     'collation' => 'utf8mb4_unicode_ci',
     'prefix' => ''
-]);
+], 'default');
 
 // CONEXIÓN PARA VALIDAR USUARIOS Y TOKENS
 $capsule->addConnection([
     'driver' => 'mysql',
-    'host' => $_ENV['DB_HOST'],
-    'database' => 'ms_auth_db',
-    'username' => $_ENV['DB_USERNAME'],
-    'password' => $_ENV['DB_PASSWORD'],
+    'host' => $_ENV['DB_HOST'] ?? '127.0.0.1',
+    'database' => $_ENV['AUTH_DB_DATABASE'] ?? 'ms_auth_db',
+    'username' => $_ENV['DB_USERNAME'] ?? 'root',
+    'password' => $_ENV['DB_PASSWORD'] ?? '',
     'charset' => 'utf8mb4',
     'collation' => 'utf8mb4_unicode_ci',
     'prefix' => ''
